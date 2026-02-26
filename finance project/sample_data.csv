@@ -1,0 +1,9 @@
+amount,transaction_type,category,date,description
+50.00,Expense,Food,2026-02-01,Starbucks Coffee
+1200.00,Income,Salary,2026-02-05,Monthly Paycheck
+35.00,Expense,Travel,2026-02-10,Uber Ride
+250.00,Expense,Shopping,2026-02-15,Amazon - New Shoes
+80.00,Expense,Entertainment,2026-02-20,Netflix & Movie Night
+60.00,Expense,Health,2026-02-22,Pharmacy
+45.00,Expense,Food,2026-02-25,McDonalds Lunch
+15.00,Expense,Travel,2026-02-26,Local Train Ticket

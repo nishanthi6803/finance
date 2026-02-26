@@ -1,0 +1,11 @@
+django
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+scikit-learn
+pandas
+prophet
+plotly
+reportlab
+joblib
+numpy

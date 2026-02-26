@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Finance Analyzer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-color: #212529;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: 0.3s;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            color: var(--text-color);
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-link {
+            color: var(--text-color);
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="#">💰 FinanceAI</a>
+            <div id="auth-controls" class="d-flex align-items-center">
+                <button class="btn btn-primary btn-sm me-2" onclick="document.getElementById('csvInput').click()">Upload
+                    CSV</button>
+                <input type="file" id="csvInput" style="display:none" onchange="uploadCSV(this)">
+                <button class="btn btn-outline-primary btn-sm me-2" onclick="exportPDF()">Export PDF</button>
+                <button class="btn btn-outline-secondary btn-sm" onclick="toggleTheme()">Toggle Dark Mode</button>
+            </div>
+        </div>
+    </nav>
+    <div style="display:none">{% csrf_token %}</div>
+
+    <div class="container my-5">
+        <div id="login-alert" class="alert alert-warning" style="display:none">
+            ⚠️ <strong>Not Authenticated:</strong> Please <a href="/admin/" target="_blank">login via Admin Panel</a> to
+            enable AI insights and uploads.
+        </div>
+        <div class="row g-4 mb-4">
+            <div class="col-md-3">
+                <div class="card p-4 text-center">
+                    <h6>Financial Health</h6>
+                    <h2 class="text-info" id="health-score">0</h2>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card p-4">
+                    <h5>Income</h5>
+                    <h2 class="text-success" id="income-val">$0</h2>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card p-4">
+                    <h5>Expenses</h5>
+                    <h2 class="text-danger" id="expense-val">$0</h2>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card p-4">
+                    <h5>Savings</h5>
+                    <h2 class="text-primary" id="savings-val">$0</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-8">
+                <div class="card p-4 h-100">
+                    <h5>Expense Analysis</h5>
+                    <canvas id="expenseChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-4 h-100">
+                    <h5>AI Insights</h5>
+                    <div id="insights-list" class="list-group list-group-flush mt-3">
+                        <p class="text-muted">Loading insights...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-12">
+                <div id="anomaly-alerts" class="mb-3"></div>
+                <div class="card p-4">
+                    <h5>Recent Transactions</h5>
+                    <table class="table mt-3" id="transactions-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Description</th>
+                                <th>Category</th>
+                                <th>Type</th>
+                                <th>Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        function toggleTheme() {
+            const body = document.documentElement;
+            body.setAttribute('data-theme', body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        }
+
+        async function fetchDashboard() {
+            try {
+                const response = await fetch('/api/dashboard/');
+                if (response.status === 401) {
+                    document.getElementById('login-alert').style.display = 'block';
+                    return;
+                }
+                const data = await response.json();
+
+                document.getElementById('income-val').innerText = `$${data.total_income}`;
+                document.getElementById('expense-val').innerText = `$${data.total_expense}`;
+                document.getElementById('savings-val').innerText = `$${data.savings}`;
+                document.getElementById('health-score').innerText = data.health_score;
+
+                const insightsList = document.getElementById('insights-list');
+                insightsList.innerHTML = data.insights.map(i => `<div class="list-group-item"><small>${i}</small></div>`).join('');
+
+                const alerts = document.getElementById('anomaly-alerts');
+                alerts.innerHTML = data.anomalies.map(a => `<div class="alert alert-warning py-2">⚠️ Anomaly detected: ${a.description} - $${a.amount}</div>`).join('');
+            } catch (e) {
+                console.error("Dashboard fetch failed", e);
+            }
+        }
+
+        async function uploadCSV(input) {
+            const formData = new FormData();
+            formData.append('file', input.files[0]);
+            const csrftoken = getCookie('csrftoken');
+
+            const response = await fetch('/api/csv-upload/', {
+                method: 'POST',
+                body: formData,
+                headers: { "X-CSRFToken": csrftoken }
+            });
+
+            if (response.ok) {
+                location.reload();
+            } else {
+                const err = await response.json();
+                alert("Upload failed: " + (err.error || response.statusText));
+            }
+        }
+
+        function exportPDF() {
+            window.location.href = '/api/export-pdf/';
+        }
+
+        fetchDashboard();
+    </script>
+</body>
+
+</html>
